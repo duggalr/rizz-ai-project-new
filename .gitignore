@@ -10,3 +10,30 @@ wheels/
 .venv
 
 .env
+
+# Env files
+.env.*
+
+# Python tooling / test artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# OS / editor cruft
+.DS_Store
+.idea/
+.vscode/
+
+# Node / frontend
+node_modules/
+web/node_modules/
+web/.next/
+web/.turbo/
+web/dist/
+web/build/
+web/.parcel-cache/
+web/.eslintcache
+
