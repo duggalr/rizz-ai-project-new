@@ -1,6 +1,7 @@
 import os
 import json
 from typing import Dict, Any, List
+from datetime import datetime
 from openai import OpenAI
 from dotenv import load_dotenv
 
@@ -337,6 +338,29 @@ def call_character_llm(
     return response.choices[0].message.content.strip()
 
 
+# ---------- MESSAGE LOGGING ----------
+
+
+def save_messages_to_json(history: List[Dict[str, str]], state: Dict[str, Any], filename: str = None):
+    """Save all messages and state to a JSON file for later review."""
+    if filename is None:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"conversation_history_{timestamp}.json"
+    
+    conversation_data = {
+        "session_timestamp": datetime.now().isoformat(),
+        "final_state": state,
+        "messages": history,
+        "total_turns": state.get("turns", 0),
+        "outcome": state.get("outcome", None)
+    }
+    
+    with open(filename, 'w', encoding='utf-8') as f:
+        json.dump(conversation_data, f, indent=2, ensure_ascii=False)
+    
+    return filename
+
+
 # ---------- MAIN LOOP ----------
 
 
@@ -348,6 +372,10 @@ def run_game():
     state = initial_state()
     history: List[Dict[str, str]] = []
     last_emily = ""
+    
+    # Initialize conversation log file
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    conversation_file = f"conversation_history_{timestamp}.json"
 
     # Reserved intro line (short, neutral)
     emily_intro = "Oh, hi. I’m just trying to find something for a class project."
@@ -359,7 +387,9 @@ def run_game():
         user_text = input("\nYou: ").strip()
 
         if user_text.lower() in ["/quit", "/exit"]:
+            save_messages_to_json(history, state, conversation_file)
             print("Exiting game. Bye.")
+            print(f"[Conversation saved to: {conversation_file}]")
             break
 
         if user_text.lower() == "/reset":
@@ -382,6 +412,9 @@ def run_game():
 
         # 1) Add user message to history
         history.append({"role": "user", "content": user_text})
+        
+        # Save messages after user input
+        save_messages_to_json(history, state, conversation_file)
 
         # 2) Call judge to update state
         judge_result = call_judge_llm(user_text, last_emily, state)
@@ -417,21 +450,29 @@ def run_game():
         print(f"Emily: {emily_reply}")
         history.append({"role": "assistant", "content": emily_reply})
         last_emily = emily_reply
+        
+        # Save messages after Emily's response
+        save_messages_to_json(history, state, conversation_file)
 
         # 4) If outcome reached, show summary and end
         if state["outcome"] == "END_OFFER_CONTACT":
             print("\n=== GAME RESULT: Emily agreed to share contact. You passed her comfort/interest thresholds. ===")
             print("[Tip] You likely had a realistic conversation, showed genuine interest, and respected her boundaries over time.")
+            save_messages_to_json(history, state, conversation_file)
+            print(f"\n[Conversation saved to: {conversation_file}]")
             break
         elif state["outcome"] == "POLITE_DECLINE":
             print("\n=== GAME RESULT: Emily ended the conversation without sharing contact. ===")
-            print("[Tip] Either she wasn’t comfortable yet, or your approach felt off / too pushy for her.")
+            print("[Tip] Either she wasn't comfortable yet, or your approach felt off / too pushy for her.")
+            save_messages_to_json(history, state, conversation_file)
+            print(f"\n[Conversation saved to: {conversation_file}]")
             break
         elif state["outcome"] == "TIME_LIMIT":
             print(f"\n=== GAME RESULT: Time's up! You reached {MAX_TURNS} turns without getting her contact. ===")
             print("[Tip] You need to build comfort and interest faster, or ask for contact before the turn limit.")
+            save_messages_to_json(history, state, conversation_file)
+            print(f"\n[Conversation saved to: {conversation_file}]")
             break
-
 
 if __name__ == "__main__":
     if not os.getenv("OPENAI_API_KEY"):
